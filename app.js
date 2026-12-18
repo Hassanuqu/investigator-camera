@@ -15,7 +15,7 @@ async function loadModel() {
   if (holistic) return;
   if (typeof Holistic === 'undefined') { $('status').textContent = 'تعذّر تحميل مكتبة MediaPipe'; return; }
   $('status').textContent = 'جارٍ تحميل نموذج الحركة (قرابة 30 ميغابايت في أول مرة)…';
-  holistic = new Holistic({ locateFile: (f) => 'mp/' + f + (/\.(js|wasm)$/.test(f) ? '' : '.txt') });
+  holistic = new Holistic({ locateFile: (f) => f + (/\.(js|wasm)$/.test(f) ? '' : '.txt') });
   holistic.setOptions({ modelComplexity: 1, smoothLandmarks: true, refineFaceLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   holistic.onResults(onResults);
   try {
