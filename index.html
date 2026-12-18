@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كاميرا دعم التحقيق</title>
+<meta name="claude:search" content="نموذج أولي لأداة دعم قرار للمحقق تحلل حركة الجسم والوجه من فيديو جلسة أو كاميرا مباشرة. تقيس خط الأساس الشخصي بأسئلة محايدة ثم تعرض خطاً زمنياً للتغير وتنبيهات وتقريراً لكل سؤال. واجهة عربية داكنة بأسلوب غرفة مراقبة، تعمل محلياً في المتصفح بنموذج MediaPipe Holistic. ليست كاشف كذب.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Red+Hat+Display:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--line:#263040;--ink:#e8edf3;--mute:#93a1b3;--base:#3fc6b4;--alert:#ff5b4f;--warn:#f2c14e;--acc:#6aa8ff}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f5f8;--panel:#fff;--line:#d8dee7;--ink:#141a22;--mute:#5a6779;--base:#11917f;--alert:#d93a2f;--warn:#b7860b;--acc:#2d6fd8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+select{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.bad{background:var(--alert);border-color:var(--alert);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:14px}
+header h1{font-size:clamp(22px,3vw,30px);font-weight:700}
+.tag{font-size:13px;color:var(--mute)}
+.chip{font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--warn);color:var(--warn)}
+</style>
+<header><div class="wrap">
+  <div><h1>كاميرا دعم التحقيق</h1><div class="tag">نموذج أولي · التحليل يتم داخل المتصفح ولا يُرفع أي فيديو</div></div>
+  <span class="chip">أداة دعم قرار، وليست كاشف كذب</span>
+</div></header>
+
+<style>
+main.wrap{padding-block:18px;display:grid;gap:18px}
+.top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:#05070a;border-radius:14px;overflow:hidden;aspect-ratio:16/9;border:1px solid var(--line)}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage video{transform:var(--mirror,none)}
+.stage canvas{transform:var(--mirror,none)}
+.empty{position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;padding:20px;color:#c9d3df}
+.empty p{margin:0;max-width:34em;color:#93a1b3;font-size:15px}
+.srcrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hud{position:absolute;inset-inline-start:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.hud span{background:rgba(5,7,10,.75);color:#e8edf3;font-size:13px;padding:4px 10px;border-radius:8px}
+.hud .rec{color:var(--alert)}
+.flash{position:absolute;inset:0;border:4px solid var(--alert);border-radius:14px;pointer-events:none;opacity:0;transition:opacity .3s}
+.flash.on{opacity:1}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.ctrl .grow{flex:1}
+#status{font-size:14px;color:var(--mute)}
+</style>
+<main class="wrap">
+<section class="top">
+  <div>
+    <div class="stage" id="stage">
+      <video id="vid" playsinline muted></video>
+      <canvas id="ov"></canvas>
+      <div class="empty" id="empty">
+        <h2 style="font-size:24px">اختر مصدر الجلسة</h2>
+        <p>ارفع تسجيل جلسة تحقيق، أو شغّل الكاميرا مباشرة. يتم استخراج أكثر من 540 نقطة للجسم واليدين والوجه في كل إطار.</p>
+        <div class="srcrow">
+          <button class="pri" id="bFile">رفع فيديو جلسة</button>
+          <button id="bCam">تشغيل الكاميرا</button>
+        </div>
+        <input type="file" id="file" accept="video/*" hidden>
+      </div>
+      <div class="hud" id="hud" hidden><span id="hPhase">معاينة</span><span id="hTime">0:00</span><span id="hFps">— إطار/ث</span></div>
+      <div class="flash" id="flash"></div>
+    </div>
+    <div class="ctrl">
+      <button id="bPlay" disabled>تشغيل</button>
+      <label class="tag">السرعة
+        <select id="speed"><option value="1">1×</option><option value="0.5" selected>0.5× (أدق)</option><option value="0.25">0.25×</option></select>
+      </label>
+      <span class="grow"></span>
+      <span id="status">النموذج لم يُحمّل بعد</span>
+    </div>
+  </div>
+
+<style>
+.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:14px;align-content:start}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.steps div{font-size:13px;text-align:center;padding:8px 4px;border-radius:8px;background:var(--bg);color:var(--mute);border:1px solid var(--line)}
+.steps div.on{border-color:var(--acc);color:var(--ink);font-weight:700}
+.steps div.done{color:var(--base)}
+.qnow{background:var(--bg);border-radius:10px;padding:12px;border:1px solid var(--line)}
+.qnow small{color:var(--mute);font-size:13px}
+.qnow b{display:block;font-size:17px;margin-top:2px}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.btns .full{grid-column:1/-1}
+.custom{display:flex;gap:8px}
+.custom input{flex:1;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.gauge{display:flex;align-items:baseline;gap:10px}
+.gauge b{font:800 44px/1 "Red Hat Display",sans-serif}
+.gauge span{font-size:14px;color:var(--mute)}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:13px}
+.bar .tr{height:10px;background:var(--bg);border-radius:5px;position:relative;overflow:hidden}
+.bar .tr i{position:absolute;top:0;bottom:0;inset-inline-start:50%;background:var(--acc)}
+.bar .tr::after{content:"";position:absolute;inset-inline-start:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.bar em{font-style:normal;color:var(--mute);text-align:end;direction:ltr}
+.feed{display:grid;gap:6px;max-height:160px;overflow:auto}
+.feed div{font-size:14px;border-inline-start:3px solid var(--alert);padding:4px 10px;background:var(--bg);border-radius:6px}
+.feed small{color:var(--mute)}
+</style>
+  <aside class="side">
+    <div class="steps" id="steps"><div>1 · خط الأساس</div><div>2 · التحقيق</div><div>3 · التقرير</div></div>
+    <div class="qnow"><small id="qLbl">السؤال الحالي</small><b id="qNow">لم تبدأ الجلسة</b></div>
+    <div class="btns">
+      <button class="pri full" id="bStart" disabled>ابدأ خط الأساس</button>
+      <button id="bNext" disabled>السؤال التالي</button>
+      <button id="bInv" disabled>ابدأ التحقيق</button>
+      <button class="bad full" id="bEnd" disabled>إنهاء الجلسة وإصدار التقرير</button>
+    </div>
+    <form class="custom" id="fCustom"><input id="qCustom" placeholder="سؤال غير مُعدّ مسبقاً…" aria-label="سؤال مخصص"><button id="bCustom" disabled>طرح</button></form>
+    <div>
+      <div class="gauge"><b id="gVal">—</b><span id="gTxt">مؤشر التغير عن الوضع الطبيعي</span></div>
+      <div class="tag">0 = مطابق لخط الأساس · <span id="thrTxt">2.5</span> فأعلى = تنبيه</div>
+    </div>
+    <div class="bars" id="bars"></div>
+    <div><h3 style="font-size:15px;margin-bottom:6px">التنبيهات</h3><div class="feed" id="feed"><div style="border-color:var(--line)"><small>لا توجد تنبيهات</small></div></div></div>
+  </aside>
+</section>
+
+<style>
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:20px;margin-bottom:4px}
+#tl{width:100%;height:300px;display:block;margin-top:10px;cursor:pointer}
+</style>
+<section class="card">
+  <h2>الخط الزمني للتغير</h2>
+  <div class="tag">المنحنى: مؤشر التغير المركّب. الشريط الملوّن أسفله: كل ميزة على حدة (أحمر = أعلى من المعتاد، أزرق = أقل). اضغط على أي نقطة للانتقال إليها في الفيديو.</div>
+  <canvas id="tl"></canvas>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:500}
+.lv{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;white-space:nowrap}
+.lv.n{background:color-mix(in srgb,var(--base) 18%,transparent);color:var(--base)}
+.lv.m{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.lv.h{background:color-mix(in srgb,var(--alert) 20%,transparent);color:var(--alert)}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin-top:10px}
+.sum div b{display:block;font:800 30px/1.1 "Red Hat Display",sans-serif}
+.sum div span{font-size:13px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin-top:12px;border-inline-start:3px solid var(--warn);padding-inline-start:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+</style>
+<section class="card" id="report">
+  <h2>تقرير الجلسة لكل سؤال</h2>
+  <div class="tag">يظهر بعد إنهاء الجلسة، ويتحدّث أثناءها.</div>
+  <div class="sum" id="sum"></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>السؤال</th><th>المستوى</th><th>متوسط التغير</th><th>الذروة</th><th>أبرز التغيرات</th><th>تنبيهات</th></tr></thead><tbody id="rows"><tr><td colspan="7" class="tag">لا توجد أسئلة تحقيق بعد</td></tr></tbody></table></div>
+  <p class="note">"تغير عن الوضع الطبيعي" لا يعني كذباً أو ذنباً؛ البريء قد يتوتر من الاتهام نفسه. القرار للمحقق، والمؤشرات للمساعدة في الانتباه فقط.</p>
+  <div class="row"><button id="bCopyR">نسخ التقرير نصاً</button><button id="bCopyJ">نسخ بيانات الجلسة JSON</button><button id="bDl" hidden>تنزيل JSON</button><span class="tag" id="copyMsg"></span></div>
+</section>
+
+<style>
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:12px}
+.cfg label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.cfg textarea{min-height:150px;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);resize:vertical}
+.cfg input[type=range]{width:100%}
+</style>
+<details id="setup">
+  <summary>إعداد الأسئلة والحساسية</summary>
+  <div class="cfg">
+    <label>أسئلة خط الأساس (محايدة، سطر لكل سؤال)
+      <textarea id="qBase">وش أكلت اليوم؟
+كيف كان طريقك إلى هنا؟
+وش تسوي عادة في نهاية الأسبوع؟
+عرّفنا بنفسك باختصار
+اقرأ النص المكتوب أمامك بصوت عادي</textarea></label>
+    <label>أسئلة التحقيق (سطر لكل سؤال) — أمثلة توضيحية
+      <textarea id="qInv">أين كنت مساء يوم الواقعة؟
+متى آخر مرة تواصلت مع الطرف الآخر؟
+هل دخلت المكان المذكور ذلك اليوم؟
+من كان معك في ذلك الوقت؟</textarea></label>
+    <label>حد التنبيه: <b id="thrV">2.5</b> (أقل = حساسية أعلى وتنبيهات أكثر)
+      <input type="range" id="thr" min="1.5" max="4" step="0.1" value="2.5">
+      <span>يُطلق التنبيه عند تجاوز الحد لثانيتين متتاليتين على الأقل. يُنصح بخط أساس لا يقل عن 60 ثانية.</span></label>
+  </div>
+</details>
+</main>
+
+<script src="mp/holistic.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('textarea,#thr,#speed').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
